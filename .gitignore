@@ -1,0 +1,25 @@
+# Build artifacts
+build/
+firmware/build/
+web/dist/
+web/node_modules/
+web/.vite/
+
+# Local Python and test state
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Local/editor files
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+*.swp
+*.log
+
+# Local experiment data and secrets
+experimentos-locais/
+.env
+.env.*
+!.env.example
+
