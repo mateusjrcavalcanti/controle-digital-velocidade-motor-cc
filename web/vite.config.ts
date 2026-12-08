@@ -45,6 +45,6 @@ function pluginExperimentosPublicados() {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), pluginExperimentosPublicados()],
-  base: process.env.GITHUB_ACTIONS ? '/controle-motor-stm32/' : '/',
+  base: process.env.GITHUB_ACTIONS ? '/controle-digital-velocidade-motor-cc/' : '/',
   resolve: { alias: { '@': path.resolve(import.meta.dirname, './src') } },
 })

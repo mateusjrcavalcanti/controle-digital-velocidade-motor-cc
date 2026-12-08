@@ -12,23 +12,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.20.0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
       - name: Test native control math
         run: make test-native
       - name: Install web dependencies
         working-directory: web
-        run: npm ci
+        run: pnpm install --frozen-lockfile
       - name: Test web protocol
         working-directory: web
-        run: npm test
+        run: pnpm test
       - name: Lint web
         working-directory: web
-        run: npm run lint
+        run: pnpm lint
       - name: Build web
         working-directory: web
-        run: npm run build
+        run: pnpm build
 
