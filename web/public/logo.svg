@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">Controle Digital de Velocidade de Motor CC</title>
+  <rect width="64" height="64" rx="16" fill="#102a4c"/>
+  <path d="M16 27a20 20 0 0 1 32-11" fill="none" stroke="#5fd1ed" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="m47 11 2 7-7-1" fill="none" stroke="#5fd1ed" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M48 37a20 20 0 0 1-32 11" fill="none" stroke="#5fd1ed" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="m17 53-2-7 7 1" fill="none" stroke="#5fd1ed" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="17" y="24" width="27" height="16" rx="4" fill="#f8fbff"/>
+  <path d="M44 29h6v6h-6" fill="#f8fbff"/>
+  <path d="M23 32h4l2-4 4 8 2-4h4" fill="none" stroke="#1764a3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
