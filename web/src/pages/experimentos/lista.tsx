@@ -33,6 +33,7 @@ const classeSelecao =
   'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30'
 
 export function PaginaListaExperimentos({ local, published, route, onNew, onImport }: Props) {
+  const conclusion = published.find((item) => item.decision === 'accept' && item.summary)
   const linhas = useMemo<Linha[]>(
     () => [
       ...local.map((item) => ({
@@ -94,6 +95,22 @@ export function PaginaListaExperimentos({ local, published, route, onNew, onImpo
           Novo experimento
         </Button>
       </div>
+      {conclusion && (
+        <Card>
+          <CardHeader className="gap-1">
+            <CardTitle className="text-base">Conclusão da série de ensaios</CardTitle>
+            <CardDescription>{conclusion.summary}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button
+              variant="outline"
+              onClick={() => navegar(urlDetalheExperimento('published', conclusion.id))}
+            >
+              <Eye /> Ver tentativa final
+            </Button>
+          </CardContent>
+        </Card>
+      )}
       <Card>
         <CardHeader className="gap-1">
           <CardTitle className="text-base">Histórico</CardTitle>

@@ -18,7 +18,7 @@ Para o período de amostragem $T_s$, a transformação de Tustin substitui:
 
 $$s=\frac{2}{T_s}\frac{1-z^{-1}}{1+z^{-1}}$$
 
-O firmware calcula os coeficientes normalizados de $C(z)$. A configuração atual do TIM6 fixa $T_s=20\,\mathrm{ms}$; usar outro período exige alterar o temporizador e verificar o período real. A malha executa um PID posicional com derivada na medição, saturação e anti-windup. O relatório deve explicitar a relação entre essa implementação e a transferência linear nominal $C(z)$.
+O firmware calcula os coeficientes normalizados de $C(z)$. A configuração atual do TIM6 fixa $T_s=20\,\mathrm{ms}$; usar outro período exige alterar o temporizador e verificar o período real. A malha executa um PID posicional com derivada na medição, saturação e anti-windup. A equivalência com a transferência linear nominal $C(z)$ vale para referência constante, sem saturação e com histórico inicial consistente; o teste nativo verifica essa condição. Degraus de referência, saturação e anti-windup introduzem diferenças que devem constar no relatório.
 
 ## 4. Validação
 

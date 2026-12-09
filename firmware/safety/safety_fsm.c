@@ -1,3 +1,7 @@
+/*
+ * Máquina de estados de segurança.
+ * Só ARM e START explícitos permitem atuação; ESTOP e falhas permanecem travados até RESET_FAULT.
+ */
 #include "safety_fsm.h"
 
 #include <math.h>
@@ -46,7 +50,7 @@ void safety_init(SafetyContext *ctx, uint64_t now_us) {
     ctx->limits = (SafetyLimits){
         .max_rpm = 6000.0f,
         .min_duty = 0.0f,
-        .max_duty = 0.75f, /* Conservative limit for initial bench trials */
+        .max_duty = 0.75f, /* Limite conservador para os primeiros ensaios na bancada */
         .max_duty_ramp_per_s = 1.0f,
         .max_run_duration_s = 60.0f,
         .startup_stall_timeout_us = 1500000U,
@@ -68,9 +72,16 @@ void safety_boot_complete(SafetyContext *ctx, uint64_t now_us) {
 }
 
 bool safety_set_mode(SafetyContext *ctx, SafetyMode mode) {
-    if (ctx == NULL || ctx->state != SAFETY_IDLE || ctx->fault_mask != FAULT_NONE) {
+    if (ctx == NULL || ctx->fault_mask != FAULT_NONE) {
         return false;
     }
+    if (ctx->state == SAFETY_DESIGN && mode == MODE_IDLE) {
+        ctx->state = SAFETY_IDLE;
+        ctx->target_mode = MODE_IDLE;
+        ctx->armed = false;
+        return true;
+    }
+    if (ctx->state != SAFETY_IDLE) return false;
     ctx->target_mode = mode;
     if (mode == MODE_DESIGN || mode == MODE_IDLE) {
         ctx->armed = false;
@@ -116,7 +127,9 @@ bool safety_start(SafetyContext *ctx, uint64_t now_us) {
     if (ctx == NULL || ctx->fault_mask != FAULT_NONE) {
         return false;
     }
-    if (ctx->state != SAFETY_IDLE || !ctx->armed) {
+    if (ctx->state != SAFETY_IDLE || !ctx->armed || !ctx->heartbeat_seen ||
+        now_us < ctx->last_heartbeat_us ||
+        now_us - ctx->last_heartbeat_us > ctx->limits.heartbeat_timeout_us) {
         return false;
     }
     switch (ctx->target_mode) {
@@ -183,6 +196,7 @@ bool safety_reset_fault(SafetyContext *ctx, uint64_t now_us) {
     ctx->target_mode = MODE_IDLE;
     ctx->state = SAFETY_IDLE;
     ctx->last_heartbeat_us = now_us;
+    ctx->heartbeat_seen = false;
     return true;
 }
 

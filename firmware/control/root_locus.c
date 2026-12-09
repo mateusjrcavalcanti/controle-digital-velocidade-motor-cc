@@ -1,3 +1,6 @@
+/*
+ * Cálculos do lugar das raízes em C11 puro: polinômios, raízes, varredura de ganhos e seleção de candidatos que atendem às metas de projeto.
+ */
 #include "root_locus.h"
 
 #include <float.h>
@@ -140,7 +143,7 @@ bool rl_find_roots(const RlPoly *poly,
         return false;
     }
 
-    /* Factor out any exact roots at s = 0 first */
+    /* Separa primeiro as raízes exatas em s = 0 */
     uint8_t zero_roots = 0;
     while (zero_roots < deg && fabs(poly->coeffs[zero_roots]) <= 1e-18) {
         out_roots[zero_roots] = (RlComplex){0.0, 0.0};
@@ -171,7 +174,7 @@ bool rl_find_roots(const RlPoly *poly,
         return true;
     }
 
-    /* Fujiwara root radius bound for well-scaled Durand-Kerner initialization */
+    /* Limite de Fujiwara para iniciar Durand-Kerner em escala adequada */
     double radius = 1.0;
     for (uint8_t k = 1; k <= rem_deg; k++) {
         double mag = fabs(monic.coeffs[rem_deg - k]);
@@ -206,7 +209,7 @@ bool rl_find_roots(const RlPoly *poly,
             RlComplex val = rl_poly_eval(&monic, roots[i]);
             RlComplex delta = c_div(val, denom, &div_ok);
             if (!div_ok) {
-                /* Small perturbation to escape coincident root stagnation */
+                /* Perturbação pequena para escapar de raízes coincidentes */
                 roots[i].re += 1e-5 * ((double)i + 1.0);
                 roots[i].im -= 1e-5 * ((double)i + 1.0);
                 continue;
@@ -281,7 +284,7 @@ bool rl_build_open_loop(const FopdtModel *plant,
         return false;
     }
 
-    /* Plant numerator Ng = K, denominator Dg = tau*s + 1 */
+    /* Planta: numerador Ng = K e denominador Dg = tau*s + 1 */
     RlPoly ng = {.coeffs = {plant->k_gain}, .degree = 0};
     RlPoly dg = {.coeffs = {1.0, plant->tau_s}, .degree = 1};
 
@@ -294,7 +297,7 @@ bool rl_build_open_loop(const FopdtModel *plant,
         }
     }
 
-    /* Controller Nc = (s + z1)*(s + z2), Dc = s*(1 + Tf*s) = s + Tf*s^2 */
+    /* Controlador: Nc = (s + z1)*(s + z2), Dc = s*(1 + Tf*s) */
     RlPoly nc = {.coeffs = {z1 * z2, z1 + z2, 1.0}, .degree = 2};
     RlPoly dc = {.coeffs = {0.0, 1.0, tf}, .degree = 2};
 
@@ -371,7 +374,7 @@ static bool evaluate_candidate_at(const FopdtModel *plant,
     out_cand->tf = tf;
     out_cand->sd = sd;
 
-    /* Evaluate H(sd) = G(sd) * (sd + z1) / (sd * (1 + Tf * sd)) */
+    /* Avalia H(sd) = G(sd) * (sd + z1) / (sd * (1 + Tf * sd)) */
     RlComplex ng = {plant->k_gain, 0.0};
     RlComplex dg = {1.0 + (plant->tau_s * sd.re), plant->tau_s * sd.im};
     if (pade_order >= 1U && plant->theta_s > 1e-6) {
@@ -393,7 +396,7 @@ static bool evaluate_candidate_at(const FopdtModel *plant,
         return false;
     }
 
-    /* Solve exact angle criterion for z2: angle(sd + z2) = pi - angle(H(sd)) */
+    /* Resolve a condição de ângulo para z2 */
     double angle_h = atan2(h_val.im, h_val.re);
     double phi_req = wrap_angle_0_2pi(RL_PI - angle_h);
     if (phi_req <= 1e-3 || phi_req >= (RL_PI - 1e-3)) {

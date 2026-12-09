@@ -23,6 +23,7 @@ export function Identificacao({ lab }: { lab: Laboratorio }) {
     finishIdentification,
     experiment,
     model,
+    modelValidation,
   } = lab
   const acao =
     phase === 'collecting'
@@ -37,9 +38,11 @@ export function Identificacao({ lab }: { lab: Laboratorio }) {
         ? 'Aplicar degrau'
         : phase === 'idle'
           ? 'Iniciar ensaio'
-          : phase === 'fitting'
-            ? 'Aguardando modelo…'
-            : 'Ensaio concluído'
+          : phase === 'model' && !modelValidation
+            ? 'Iniciar curva independente de validação'
+            : phase === 'fitting'
+              ? 'Aguardando modelo…'
+              : 'Ensaio concluído'
 
   return (
     <>
@@ -50,6 +53,7 @@ export function Identificacao({ lab }: { lab: Laboratorio }) {
           type="number"
           min="1"
           step="1"
+          disabled={phase !== 'idle'}
           placeholder="Informe o valor medido"
           value={ppr}
           onChange={(event) => setPpr(event.target.value)}
@@ -81,6 +85,10 @@ export function Identificacao({ lab }: { lab: Laboratorio }) {
           />
         </div>
       </div>
+      <p className="text-sm text-muted-foreground">
+        Valores iniciais desta bancada: disco com 2 fendas e duty de 0,05 a 0,50. Confira esses
+        valores se trocar o motor ou o sensor.
+      </p>
       {phase === 'idle' && (
         <label className="flex items-start gap-2 text-sm">
           <input
@@ -95,7 +103,8 @@ export function Identificacao({ lab }: { lab: Laboratorio }) {
         disabled={
           !connected ||
           busy ||
-          !['idle', 'stabilizing', 'collecting'].includes(phase) ||
+          !['idle', 'model', 'stabilizing', 'collecting'].includes(phase) ||
+          (phase === 'model' && !!modelValidation) ||
           (phase === 'idle' && !checklist)
         }
         onClick={() => void acao()}
@@ -105,6 +114,12 @@ export function Identificacao({ lab }: { lab: Laboratorio }) {
       {phase === 'stabilizing' && (
         <p className="text-sm text-muted-foreground">
           Aguarde a RPM estabilizar no duty inicial; depois aplique o degrau.
+        </p>
+      )}
+      {phase === 'collecting' && (
+        <p className="text-sm text-muted-foreground">
+          Mantenha o patamar final até estabilizar. Na curva de validação, registre pelo menos 5τ
+          após o degrau.
         </p>
       )}
       {experiment && (
@@ -120,6 +135,12 @@ export function Identificacao({ lab }: { lab: Laboratorio }) {
       ) : (
         <p className="text-sm text-muted-foreground">
           Aguardando dados do motor para identificar G(s).
+        </p>
+      )}
+      {modelValidation && (
+        <p className="text-sm">
+          Modelo validado em curva separada: RMSE {String(modelValidation.data.rmse)} RPM, MAE{' '}
+          {String(modelValidation.data.mae)} RPM.
         </p>
       )}
     </>

@@ -17,7 +17,7 @@ Navegador <── USB CDC / JSON Lines ──> STM32
 - `firmware/control/`: identificação de planta, lugar das raízes, Tustin, simulação e PID.
 - `firmware/safety/`: estados operacionais, limites, heartbeat e paradas.
 - `firmware/comm/`: quadros JSON Lines de comandos, confirmação, status e telemetria.
-- `firmware/core/`: inicialização e laço principal. O TIM6 determina o período atual de controle de 20 ms (50 Hz).
+- `firmware/`: inicialização e laço principal. O TIM6 determina o período atual de controle de 20 ms (50 Hz).
 - `firmware/tests/`: testes executáveis no computador sem a placa.
 
 O controlador e as decisões de segurança ficam na STM32. O navegador envia parâmetros e comandos, acompanha respostas e guarda o histórico; ele não calcula os ganhos do controlador.
@@ -28,6 +28,6 @@ A página inicial (`/`) lista os experimentos locais e publicados. Cada sessão 
 
 Em `web/src/`, as páginas ficam em `pages/experimentos/`: `lista.tsx`, `detalhes.tsx` e `ensaio/index.tsx`, com uma componente por etapa ao lado do ensaio. `data/` cuida do histórico e da exportação; `components/` contém apenas elementos compartilhados e os componentes shadcn; `lib/` reúne protocolo e transporte serial. O estado operacional do ensaio fica em `hooks/use-laboratorio.ts`.
 
-As sessões do navegador ficam no IndexedDB. Para tornar um ensaio consultável no site do GitHub Pages, exporta-se a sessão e usa-se `tools/publicar_experimento.py` para acrescentar uma versão revisada em `data/publicados.json`. O build da interface inclui esse arquivo estático. O GitHub Pages não recebe gravações diretamente da página.
+As sessões do navegador ficam no IndexedDB. Para tornar um ensaio consultável no site do GitHub Pages, exporta-se a sessão e acrescenta-se uma versão revisada em `data/publicados.json`. O build da interface inclui esse arquivo estático. O GitHub Pages não recebe gravações diretamente da página.
 
-O console `tools/serial_lab.py` oferece outra forma de enviar os mesmos comandos JSON Lines pela USB CDC, sem usar a interface web. Apenas um cliente deve manter a porta aberta por vez.
+Scripts opcionais de bancada podem ficar em `tools/` no computador do operador; essa pasta é ignorada pelo Git. Apenas um cliente deve manter a porta USB CDC aberta por vez.

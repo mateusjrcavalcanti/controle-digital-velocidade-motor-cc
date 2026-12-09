@@ -1,6 +1,9 @@
 #ifndef FIRMWARE_APP_ENCODER_H
 #define FIRMWARE_APP_ENCODER_H
 
+/* Estimador do sensor óptico. Ticks são capturas do contador livre;
+ * o tempo em microssegundos serve para detectar ausência de pulsos. */
+
 #include <stdbool.h>
 #include <stdint.h>
 

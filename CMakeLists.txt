@@ -13,17 +13,17 @@ add_library(control_firmware
     firmware/control/root_locus.c
     firmware/control/simulation.c
     firmware/control/tustin.c
-    firmware/rtos/tasks.c
     firmware/safety/safety_fsm.c
+    firmware/safety/jobs.c
+    firmware/safety/commands.c
     firmware/safety/supervisor.c
 )
 target_include_directories(control_firmware PUBLIC
-    firmware/core/inc
+    firmware
     firmware/bsp
     firmware/control
     firmware/safety
     firmware/comm
-    firmware/rtos
 )
 target_compile_features(control_firmware PUBLIC c_std_11)
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")

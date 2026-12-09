@@ -1,6 +1,9 @@
 #ifndef FIRMWARE_MATH_SIMULATION_H
 #define FIRMWARE_MATH_SIMULATION_H
 
+/* Simulações do modelo identificado. Resultados ficam em vetores de tamanho
+ * fixo; count informa quantos pontos foram realmente preenchidos. */
+
 #include "identification.h"
 #include "pid_controller.h"
 

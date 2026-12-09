@@ -1,3 +1,7 @@
+/*
+ * Identificação de planta de primeira ordem com atraso.
+ * O ajuste usa o duty aplicado em cada amostra, inclusive a rampa de segurança, e permite validar o modelo em outra coleta.
+ */
 #include "identification.h"
 
 #include <float.h>
@@ -19,23 +23,71 @@ static double eval_sse(const IdSample *samples,
                        size_t count,
                        double step_time_s,
                        double y0,
-                       double delta_y,
+                       double u0,
+                       double k_gain,
                        double tau_s,
                        double theta_s) {
     double sse = 0.0;
+    double y_hat = y0;
+    /* Integra a planta com a entrada real em retenção de ordem zero.
+       Assim, a rampa de duty não é confundida com atraso da planta. */
+    size_t input_index = 0U;
     for (size_t i = 0; i < count; i++) {
-        double t_rel = samples[i].t_s - step_time_s;
-        if (t_rel < 0.0) {
-            continue;
+        if (i > 0U) {
+            double dt = samples[i].t_s - samples[i - 1U].t_s;
+            double delayed_t = samples[i - 1U].t_s - theta_s;
+            while (input_index + 1U < count && samples[input_index + 1U].t_s <= delayed_t) {
+                input_index++;
+            }
+            double delayed_u = delayed_t < step_time_s ? u0 : samples[input_index].u;
+            double y_eq = y0 + k_gain * (delayed_u - u0);
+            y_hat += (1.0 - exp(-dt / tau_s)) * (y_eq - y_hat);
         }
-        double y_hat = y0;
-        if (t_rel >= theta_s) {
-            y_hat = y0 + (delta_y * (1.0 - exp(-(t_rel - theta_s) / tau_s)));
-        }
+        if (samples[i].t_s < step_time_s) continue;
         double err = samples[i].y - y_hat;
         sse += err * err;
     }
     return sse;
+}
+
+bool id_compute_input_prediction_metrics(const IdSample *samples,
+                                         size_t count,
+                                         const FopdtModel *model,
+                                         double step_time_s,
+                                         IdMetrics *out) {
+    if (samples == NULL || count < 2U || model == NULL || !model->valid || out == NULL ||
+        !isfinite(step_time_s) || model->tau_s <= 0.0) return false;
+    *out = (IdMetrics){0};
+    double y_hat = model->y0;
+    /* Usa os parâmetros ajustados em outra coleta e o duty medido nessa coleta. */
+    double sum_sq = 0.0, sum_abs = 0.0, sum_bias = 0.0;
+    size_t input_index = 0U, n = 0U;
+    for (size_t i = 0U; i < count; i++) {
+        if (!isfinite(samples[i].t_s) || !isfinite(samples[i].u) || !isfinite(samples[i].y) ||
+            (i > 0U && samples[i].t_s < samples[i - 1U].t_s)) return false;
+        if (i > 0U) {
+            double dt = samples[i].t_s - samples[i - 1U].t_s;
+            double delayed_t = samples[i - 1U].t_s - model->theta_s;
+            while (input_index + 1U < count && samples[input_index + 1U].t_s <= delayed_t) {
+                input_index++;
+            }
+            double delayed_u = delayed_t < step_time_s ? model->u0 : samples[input_index].u;
+            double y_eq = model->y0 + model->k_gain * (delayed_u - model->u0);
+            y_hat += (1.0 - exp(-dt / model->tau_s)) * (y_eq - y_hat);
+        }
+        if (samples[i].t_s < step_time_s) continue;
+        double err = samples[i].y - y_hat;
+        sum_sq += err * err;
+        sum_abs += fabs(err);
+        sum_bias += err;
+        n++;
+    }
+    if (n == 0U) return false;
+    out->rmse = sqrt(sum_sq / (double)n);
+    out->mae = sum_abs / (double)n;
+    out->bias = sum_bias / (double)n;
+    out->valid = isfinite(out->rmse) && isfinite(out->mae) && isfinite(out->bias);
+    return out->valid;
 }
 
 bool id_compute_prediction_metrics(const IdSample *samples,
@@ -324,7 +376,7 @@ bool id_fit_fopdt(const IdSample *samples,
 
     double k_gain = delta_y / delta_u;
 
-    /* Initial tau estimate via y63 crossing */
+    /* Estimativa inicial de tau pela passagem em 63,2% da resposta */
     double y63 = y0 + (0.6321205588285577 * delta_y);
     double tau_guess = 0.25 * (t_end - opts->step_time_s);
     double dir = (delta_y >= 0.0) ? 1.0 : -1.0;
@@ -357,7 +409,7 @@ bool id_fit_fopdt(const IdSample *samples,
     double best_theta = 0.0;
     double best_sse = DBL_MAX;
 
-    /* Coarse grid search across bounded [tau_min, tau_max] x [0, theta_max] */
+    /* Busca inicial limitada em tau e theta */
     const size_t n_theta = (opts->theta_max_s > 0.0) ? 21U : 1U;
     const size_t n_tau = 25U;
     double log_tau_min = log(opts->tau_min_s);
@@ -369,7 +421,7 @@ bool id_fit_fopdt(const IdSample *samples,
                            : 0.0;
         for (size_t iu = 0; iu < n_tau; iu++) {
             double tau = exp(log_tau_min + (log_tau_max - log_tau_min) * (double)iu / (double)(n_tau - 1U));
-            double sse = eval_sse(samples, count, opts->step_time_s, y0, delta_y, tau, theta);
+            double sse = eval_sse(samples, count, opts->step_time_s, y0, u0, k_gain, tau, theta);
             if (sse < best_sse) {
                 best_sse = sse;
                 best_tau = tau;
@@ -378,14 +430,14 @@ bool id_fit_fopdt(const IdSample *samples,
         }
     }
 
-    /* Check y63 guess as well */
-    double sse_guess = eval_sse(samples, count, opts->step_time_s, y0, delta_y, tau_guess, best_theta);
+    /* Também avalia a estimativa obtida pelo ponto de 63,2% */
+    double sse_guess = eval_sse(samples, count, opts->step_time_s, y0, u0, k_gain, tau_guess, best_theta);
     if (sse_guess < best_sse) {
         best_sse = sse_guess;
         best_tau = tau_guess;
     }
 
-    /* Bounded coordinate refinement with shrinking step sizes */
+    /* Refina tau e theta com passos decrescentes e limites físicos */
     double step_tau = 0.25 * (opts->tau_max_s - opts->tau_min_s);
     if (step_tau > 0.5 * best_tau) {
         step_tau = 0.5 * best_tau;
@@ -406,7 +458,7 @@ bool id_fit_fopdt(const IdSample *samples,
             if (cand_tau > opts->tau_max_s) {
                 cand_tau = opts->tau_max_s;
             }
-            double sse = eval_sse(samples, count, opts->step_time_s, y0, delta_y, cand_tau, best_theta);
+            double sse = eval_sse(samples, count, opts->step_time_s, y0, u0, k_gain, cand_tau, best_theta);
             if (sse + 1e-12 < best_sse) {
                 best_sse = sse;
                 best_tau = cand_tau;
@@ -424,7 +476,7 @@ bool id_fit_fopdt(const IdSample *samples,
                 if (cand_theta > opts->theta_max_s) {
                     cand_theta = opts->theta_max_s;
                 }
-                double sse = eval_sse(samples, count, opts->step_time_s, y0, delta_y, best_tau, cand_theta);
+                double sse = eval_sse(samples, count, opts->step_time_s, y0, u0, k_gain, best_tau, cand_theta);
                 if (sse + 1e-12 < best_sse) {
                     best_sse = sse;
                     best_theta = cand_theta;
@@ -455,7 +507,7 @@ bool id_fit_fopdt(const IdSample *samples,
     }
 
     if (out_metrics != NULL && out_model->valid) {
-        if (!id_compute_prediction_metrics(samples, count, out_model, opts->step_time_s, out_metrics)) {
+        if (!id_compute_input_prediction_metrics(samples, count, out_model, opts->step_time_s, out_metrics)) {
             out_model->valid = false;
             return false;
         }

@@ -1,3 +1,7 @@
+/*
+ * Conversão das bordas capturadas pelo TIM2 em RPM.
+ * A subtração modular trata o estouro do contador; bordas muito próximas são descartadas como ruído.
+ */
 #include "encoder.h"
 
 #include <math.h>
@@ -40,10 +44,10 @@ void encoder_on_ic_edge(EncoderState *state,
         return;
     }
 
-    /* Modular uint32 subtraction handles timer overflow transparently */
+    /* A subtração modular em uint32 trata o estouro do temporizador */
     uint32_t delta = timer_ticks_u32 - state->last_edge_ticks;
     if (delta == 0U || delta < cfg->min_delta_ticks) {
-        /* Reject physical glitches without corrupting period history */
+        /* Rejeita pulsos espúrios sem alterar o período válido anterior */
         return;
     }
 

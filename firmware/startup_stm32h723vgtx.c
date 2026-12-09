@@ -1,8 +1,12 @@
+/*
+ * Inicialização mínima do Cortex-M7 após DFU, com vetor de interrupções, FPU e tratamento de falhas que desabilita a ponte.
+ */
 #include "bsp_stm32h723.h"
-#include "main.h"
 #include "stm32h723_regs.h"
 
 #include <stdint.h>
+
+extern int main(void);
 
 extern uint32_t _estack;
 extern uint32_t _sidata;
@@ -24,7 +28,6 @@ void DebugMon_Handler(void) __attribute__((weak, alias("Default_Handler")));
 void PendSV_Handler(void) __attribute__((weak, alias("Default_Handler")));
 void SysTick_Handler(void) __attribute__((weak, alias("Default_Handler")));
 void TIM2_IRQHandler(void) __attribute__((weak, alias("Default_Handler")));
-void USART1_IRQHandler(void) __attribute__((weak, alias("Default_Handler")));
 void TIM6_DAC_IRQHandler(void) __attribute__((weak, alias("Default_Handler")));
 void OTG_HS_IRQHandler(void) __attribute__((weak, alias("Default_Handler")));
 
@@ -32,7 +35,7 @@ static void diag_led_init_on(void) {
     RCC->AHB4ENR |= (1UL << 4);
     (void)RCC->AHB4ENR;
     GPIOE->MODER = (GPIOE->MODER & ~(3UL << 6)) | (1UL << 6);
-    GPIOE->BSRR = (1UL << (3U + 16U)); /* Active-low: PE3 LOW = LED azul aceso */
+    GPIOE->BSRR = (1UL << (3U + 16U)); /* PE3 em nível baixo acende o LED azul */
 }
 
 static void diag_delay(volatile uint32_t count) {
@@ -48,7 +51,7 @@ static void diag_fault_pattern(uint32_t pulses) {
     RCC->CFGR = 0UL;
 
     diag_led_init_on();
-    GPIOE->BSRR = (1UL << (3U + 16U)); /* Inicia apagado (active-high) / pausa longa */
+    GPIOE->BSRR = (1UL << (3U + 16U)); /* Inicia apagado antes da pausa longa */
     while (1) {
         for (uint32_t p = 0; p < pulses; p++) {
             GPIOE->BSRR = (1UL << 3);          /* Pulso */
@@ -134,7 +137,6 @@ const VectorEntry g_pfnVectors[128] = {
     [14] = {.fn = PendSV_Handler},
     [15] = {.fn = SysTick_Handler},
     [16 + TIM2_IRQn] = {.fn = TIM2_IRQHandler},
-    [16 + USART1_IRQn] = {.fn = USART1_IRQHandler},
     [16 + TIM6_DAC_IRQn] = {.fn = TIM6_DAC_IRQHandler},
     [16 + OTG_HS_IRQn] = {.fn = OTG_HS_IRQHandler},
 };

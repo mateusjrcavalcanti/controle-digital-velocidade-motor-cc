@@ -27,19 +27,8 @@ No Linux, a porta virtual aparece como `/dev/ttyACM*`. O usuário do navegador p
 
 Cada novo experimento cria uma sessão local no IndexedDB. A tabela inicial permite visualizar uma sessão pelo ID e exportar JSON/CSV. A consulta de sessões salvas não exige placa conectada.
 
-Para acrescentar um ensaio revisado ao histórico do site:
-
-```bash
-python3 tools/publicar_experimento.py caminho/experimento.json --title "Ensaio de velocidade 1"
-```
-
-O comando altera somente `data/publicados.json`. Revisar o conteúdo antes de fazer commit e push. Os dados locais não publicados podem ficar em `experimentos-locais/`, pasta ignorada pelo Git.
+Para publicar um ensaio revisado, acrescente uma entrada em `data/publicados.json` com `id`, `title`, `startedAt`, `origin` e `experiment`. O objeto `experiment` contém a sessão exportada, incluindo eventos e, quando houver, a análise das escolhas e dos resultados. Revise o conteúdo antes de fazer commit e push. Os dados locais não publicados podem ficar em `experimentos-locais/`, pasta ignorada pelo Git. Scripts auxiliares guardados em `tools/` também são locais e não acompanham o repositório.
 
 ## Operação serial sem navegador
 
-```bash
-python3 -m pip install -r tools/requirements.txt
-python3 tools/serial_lab.py /dev/ttyACM0 --log experimentos-locais/ensaio.jsonl
-```
-
-O console envia quadros do mesmo protocolo JSON Lines, mantém heartbeat e registra comandos e respostas. Não usar o console e a interface web simultaneamente na mesma porta. Encerrar o console envia `STOP`, mas isso não substitui o corte físico da alimentação.
+É possível usar um console local que envie o mesmo protocolo JSON Lines pela USB CDC. Não abra a porta simultaneamente no console e na interface web. Mantenha o corte físico da alimentação acessível durante os ensaios.

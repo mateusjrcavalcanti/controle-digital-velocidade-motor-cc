@@ -21,6 +21,8 @@ export function gerarCsvTelemetria(experiment: Experiment): string {
     'duty_applied',
     'error',
     'dropped',
+    'control_duration_us',
+    'control_jitter_us',
   ]
   const rows = experiment.events.filter(
     (event) => event.direction === 'rx' && event.frame?.type === 'TELEMETRY',

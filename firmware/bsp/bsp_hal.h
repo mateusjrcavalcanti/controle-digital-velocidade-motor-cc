@@ -6,12 +6,9 @@
 #include <stdint.h>
 
 /*
- * Hardware boundary for WeAct Studio STM32H723VGT6 + PICDEM DM163029:
- * - PA2 (A2): TIM15_CH1 AF4 PWM -> BC547 N2 converter -> J1 N2
- * - PA1 (A1): GPIO Output        -> BC547 P1 converter -> J1 P1
- * - PA0 (A0): TIM2_CH1  AF1 IC   <- J7 optical sensor (32-bit @ 1 MHz)
- * - TIM6    : Periodic 20 ms (50 Hz) control tick
- * - USB FS CDC: JSON Lines serial telemetry & command interface
+ * Fronteira entre a lógica testável no computador e os periféricos da placa.
+ * PA2 gera PWM, PA1 habilita a ponte e PA0 recebe o sensor óptico.
+ * O retorno de tx_line indica se o quadro entrou no buffer USB sem bloqueio.
  */
 typedef struct {
     void *ctx;
@@ -20,8 +17,6 @@ typedef struct {
     void (*force_safe_outputs)(void *ctx);
     uint64_t (*get_time_us)(void *ctx);
     bool (*tx_line)(void *ctx, const char *line, size_t len);
-    void (*watchdog_feed)(void *ctx);
-    bool (*pwm_is_enabled)(void *ctx);
 } BoardHal;
 
 #endif /* FIRMWARE_APP_BOARD_HAL_H */

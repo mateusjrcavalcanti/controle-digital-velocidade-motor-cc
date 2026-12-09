@@ -1,3 +1,6 @@
+/*
+ * Discretização do controlador contínuo por Tustin e execução da equação de diferenças nominal para conferência numérica.
+ */
 #include "tustin.h"
 
 #include <math.h>

@@ -14,8 +14,8 @@ ARM_LDFLAGS = -mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard \
 	-T firmware/STM32H723VGTx_FLASH.ld -Wl,--gc-sections \
 	--specs=nosys.specs --specs=nano.specs -u _printf_float -lm
 
-INC_DIRS = -Ifirmware/core/inc -Ifirmware/bsp -Ifirmware/control \
-	-Ifirmware/safety -Ifirmware/comm -Ifirmware/rtos
+INC_DIRS = -Ifirmware -Ifirmware/bsp -Ifirmware/control \
+	-Ifirmware/safety -Ifirmware/comm
 
 SHARED_SOURCES = \
 	firmware/bsp/bsp_stm32h723.c \
@@ -27,13 +27,14 @@ SHARED_SOURCES = \
 	firmware/control/root_locus.c \
 	firmware/control/simulation.c \
 	firmware/control/tustin.c \
-	firmware/rtos/tasks.c \
 	firmware/safety/safety_fsm.c \
+	firmware/safety/jobs.c \
+	firmware/safety/commands.c \
 	firmware/safety/supervisor.c
 
 TARGET_SOURCES = $(SHARED_SOURCES) \
-	firmware/core/src/startup_stm32h723vgtx.c \
-	firmware/core/src/main.c
+	firmware/startup_stm32h723vgtx.c \
+	firmware/main.c
 
 FIRMWARE_HEADERS = \
 	firmware/bsp/bsp_hal.h \
@@ -46,10 +47,8 @@ FIRMWARE_HEADERS = \
 	firmware/control/root_locus.h \
 	firmware/control/simulation.h \
 	firmware/control/tustin.h \
-	firmware/core/inc/board_config.h \
-	firmware/core/inc/main.h \
-	firmware/core/inc/stm32h723_regs.h \
-	firmware/rtos/tasks.h \
+	firmware/board_config.h \
+	firmware/stm32h723_regs.h \
 	firmware/safety/safety_fsm.h \
 	firmware/safety/supervisor.h
 
@@ -62,7 +61,7 @@ APT_PACKAGES = build-essential cmake ninja-build gcc-arm-none-eabi \
 	python3-pip libusb-1.0-0-dev usbutils
 
 .PHONY: help setup deps deps-system deps-web check-env \
-	test-native test-cmake firmware flash dev diag-blink clean
+	test-native test-cmake firmware flash dev clean
 
 help:
 	@printf 'Comandos disponíveis:\n'
@@ -77,7 +76,6 @@ help:
 	@printf '  %-17s %s\n' 'make firmware' 'Compila e gera build/firmware.elf e build/firmware.bin para STM32H723VGT6.'
 	@printf '  %-17s %s\n' 'make flash' 'Grava build/firmware.bin no STM32H723 via USB DFU (0483:df11).'
 	@printf '  %-17s %s\n' 'make dev' 'Inicia a interface web em http://localhost:5173 (Web Serial).'
-	@printf '  %-17s %s\n' 'make diag-blink' 'Compila imagem de diagnóstico do LED, sem gravá-la na placa.'
 	@printf '  %-17s %s\n' 'make clean' 'Remove artefatos gerados em build/.'
 
 setup: deps-system deps-web check-env
@@ -224,12 +222,6 @@ flash: firmware
 
 dev:
 	pnpm --dir web dev
-
-diag-blink:
-	mkdir -p build
-	$(ARM_CC) -mcpu=cortex-m7 -mthumb -O1 -nostartfiles -nostdlib \
-		-T firmware/STM32H723VGTx_FLASH.ld firmware/diag/blink_diag.c -o build/diag.elf
-	$(ARM_OBJCOPY) -O binary build/diag.elf build/diag.bin
 
 clean:
 	rm -rf build

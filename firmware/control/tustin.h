@@ -1,6 +1,9 @@
 #ifndef FIRMWARE_MATH_TUSTIN_H
 #define FIRMWARE_MATH_TUSTIN_H
 
+/* Coeficientes da equação u[k] = -a1*u[k-1] - a2*u[k-2]
+ * + b0*e[k] + b1*e[k-1] + b2*e[k-2]. Tempos em segundos. */
+
 #include <stdbool.h>
 
 typedef struct {

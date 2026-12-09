@@ -57,6 +57,8 @@ export interface TelemetryFrame extends DeviceFrame {
   config_id: string
   fault: number
   dropped: number
+  control_duration_us: number
+  control_jitter_us: number
 }
 
 export interface JobResultFrame extends DeviceFrame {

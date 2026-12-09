@@ -38,7 +38,7 @@ A fundamentação das etapas está em [Metodologia de controle](docs/metodologia
 | Firmware | C11, identificação, lugar das raízes, Tustin, PID e supervisão de segurança |
 | Interface | React, TypeScript, Vite, Tailwind CSS e Web Serial API |
 | Dados | IndexedDB para sessões locais; JSON para ensaios publicados; exportação JSON/CSV |
-| Ferramentas | Make, CMake, GNU Arm, `dfu-util` e console serial opcional em Python |
+| Ferramentas | Make, CMake, GNU Arm e `dfu-util` |
 
 A gravação do firmware usa a **USB-C da WeAct em modo DFU**. A mesma conexão opera depois como porta serial virtual para os comandos e a telemetria.
 
@@ -49,7 +49,6 @@ controle-motor-stm32/
 ├── firmware/              # Periféricos, controle, segurança e protocolo serial
 ├── web/                   # Interface dos experimentos e histórico
 ├── data/publicados.json   # Ensaios selecionados para o site
-├── tools/                 # Console serial e preparação dos dados públicos
 ├── docs/                  # Materiais, ligações, arquitetura, método e operação
 ├── Makefile               # Instalação, testes, build e gravação
 └── README.md
@@ -59,7 +58,7 @@ controle-motor-stm32/
 - [Ligações](docs/ligacoes.md): sinais entre STM32 e PICDEM e verificações antes de energizar o motor.
 - [Arquitetura](docs/arquitetura.md): responsabilidades do firmware, da interface e do histórico.
 - [Metodologia de controle](docs/metodologia.md): identificação, lugar das raízes, Tustin e validação.
-- [Execução e registros](docs/uso.md): preparação, gravação, interface, console serial e publicação de ensaios.
+- [Execução e registros](docs/uso.md): preparação, gravação, interface e publicação de ensaios.
 - [Firmware](firmware/README.md) e [interface web](web/README.md): detalhes específicos de cada módulo.
 
 ## 🚀 Como Executar Localmente

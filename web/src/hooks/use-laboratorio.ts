@@ -4,6 +4,7 @@ import {
   criarExperimento,
   ehExperimento,
   type Experiment,
+  CURRENT_STUDY_ID,
   listarExperimentos,
   salvarExperimento,
 } from '@/data/experimentos-locais'
@@ -51,6 +52,7 @@ export function useLaboratorio() {
   const port = useRef<SerialSession | null>(null)
   const commandId = useRef(1)
   const pending = useRef(new Map<number, Pending>())
+  const jobChunks = useRef(new Map<number, { total: number; received: Set<number> }>())
   const active = useRef<Experiment | null>(null)
   const saveTimer = useRef<number | null>(null)
   const [connected, setConnected] = useState(false)
@@ -69,15 +71,18 @@ export function useLaboratorio() {
   const [status, setStatus] = useState<StatusFrame | null>(null)
   const [telemetry, setTelemetry] = useState<TelemetryFrame | null>(null)
   const [model, setModel] = useState<JobResultFrame | null>(null)
+  const [modelValidation, setModelValidation] = useState<JobResultFrame | null>(null)
+  const [validatingModel, setValidatingModel] = useState(false)
   const [design, setDesign] = useState<JobResultFrame | null>(null)
   const [simulation, setSimulation] = useState<JobResultFrame | null>(null)
   const [tustinResult, setTustinResult] = useState<JobResultFrame | null>(null)
   const [checklist, setChecklist] = useState(false)
-  const [ppr, setPpr] = useState('')
-  const [u0, setU0] = useState('0.20')
+  const [ppr, setPpr] = useState('2')
+  const [u0, setU0] = useState('0.05')
   const [u1, setU1] = useState('0.50')
   const [overshoot, setOvershoot] = useState('10')
   const [settling, setSettling] = useState('1.2')
+  const [candidateIndex, setCandidateIndex] = useState('0')
   const [ts, setTs] = useState('0.02')
   const [rpm, setRpm] = useState('600')
 
@@ -152,6 +157,18 @@ export function useLaboratorio() {
       persist(next)
     }
   }, [persist])
+  const chooseCandidate = (index: string) => {
+    setCandidateIndex(index)
+    setTustinResult(null)
+    setSimulation(null)
+    setPhase('design')
+    if (active.current) {
+      const next = { ...active.current }
+      delete next.tustin
+      delete next.simulation
+      persist(next)
+    }
+  }
   const flush = useCallback(async () => {
     if (saveTimer.current !== null) {
       window.clearTimeout(saveTimer.current)
@@ -166,10 +183,26 @@ export function useLaboratorio() {
       const old = active.current
       const next = { ...old, events: [...old.events, event] }
       if (event.frame && isJobResultFrame(event.frame)) {
-        if ('model_id' in event.frame.data && 'tau' in event.frame.data)
+        if (
+          ['branches', 'candidates', 'locus_meta', 'sensitivity'].includes(
+            String(event.frame.data.kind),
+          )
+        )
+          next.design = {
+            ...next.design,
+            [`${event.frame.data.kind}_${String(event.frame.data.start)}`]: event.frame.data,
+          }
+        else if (event.frame.data.kind === 'series')
+          next.simulation = {
+            ...next.simulation,
+            [`${String(event.frame.data.series)}_${String(event.frame.data.start)}`]:
+              event.frame.data,
+          }
+        else if (event.frame.data.validation === true) next.modelValidation = event.frame.data
+        else if ('model_id' in event.frame.data && 'tau' in event.frame.data)
           next.model = event.frame.data
         else if ('design_id' in event.frame.data && 'kp' in event.frame.data)
-          next.design = event.frame.data
+          next.design = { ...next.design, ...event.frame.data }
         else if ('a1' in event.frame.data && 'b0' in event.frame.data)
           next.tustin = event.frame.data
         else if (event.frame.origin === 'SIMULADO') next.simulation = event.frame.data
@@ -185,16 +218,38 @@ export function useLaboratorio() {
       if (isStatusFrame(frame)) setStatus(frame)
       if (isTelemetryFrame(frame)) setTelemetry(frame)
       if (isJobResultFrame(frame)) {
-        if ('model_id' in frame.data && 'tau' in frame.data) {
+        let complete = true
+        if (frame.job_id > 0 && frame.total_chunks > 1) {
+          const job = jobChunks.current.get(frame.job_id) ?? {
+            total: frame.total_chunks,
+            received: new Set<number>(),
+          }
+          job.received.add(frame.chunk_index)
+          jobChunks.current.set(frame.job_id, job)
+          complete = job.received.size === job.total
+          if (complete) jobChunks.current.delete(frame.job_id)
+        }
+        if (frame.data.validation === true) {
+          setModelValidation(frame)
+          setPhase('model')
+        } else if ('model_id' in frame.data && 'tau' in frame.data) {
           setModel(frame)
+          setModelValidation(null)
           setPhase('model')
         } else if ('design_id' in frame.data && 'kp' in frame.data) {
           setDesign(frame)
-          setPhase('design')
-        } else if ('a1' in frame.data && 'b0' in frame.data) setTustinResult(frame)
-        else if (frame.origin === 'SIMULADO') {
-          setSimulation(frame)
-          setPhase('simulated')
+          setCandidateIndex(String(frame.data.candidate_index ?? 0))
+          if (complete) setPhase('design')
+        } else if (
+          ['branches', 'candidates', 'locus_meta', 'sensitivity'].includes(String(frame.data.kind))
+        ) {
+          if (complete) setPhase('design')
+        } else if ('a1' in frame.data && 'b0' in frame.data) {
+          setTustinResult(frame)
+          setPhase('discretized')
+        } else if (frame.origin === 'SIMULADO') {
+          if (frame.data.kind !== 'series') setSimulation(frame)
+          if (complete) setPhase('simulated')
         }
       }
       if (isAckFrame(frame) || isErrorFrame(frame)) {
@@ -210,6 +265,13 @@ export function useLaboratorio() {
       if (isJobErrorFrame(frame)) {
         setError(`${frame.code}: ${frame.message}`)
         setBusy(false)
+        jobChunks.current.delete(frame.job_id)
+        setPhase((current) => {
+          if (current === 'designing') return 'model'
+          if (current === 'simulating') return 'discretized'
+          if (current === 'fitting') return 'idle'
+          return current
+        })
       }
     },
     [record],
@@ -242,6 +304,22 @@ export function useLaboratorio() {
     const timer = window.setInterval(() => {
       if (port.current) void port.current.send('HEARTBEAT', commandId.current++).catch(() => {})
     }, 1000)
+    return () => window.clearInterval(timer)
+  }, [connected])
+
+  useEffect(() => {
+    if (!connected) return
+    const timer = window.setInterval(() => {
+      for (const [jobId, job] of jobChunks.current) {
+        const missing = Array.from({ length: job.total }, (_, index) => index).find(
+          (index) => !job.received.has(index),
+        )
+        if (missing !== undefined && port.current)
+          void port.current
+            .send('GET_RESULT', commandId.current++, { job_id: jobId, chunk_index: missing })
+            .catch(() => {})
+      }
+    }, 2000)
     return () => window.clearInterval(timer)
   }, [connected])
 
@@ -307,7 +385,11 @@ export function useLaboratorio() {
       await salvarExperimento(item)
       await refreshHistory()
       setModel(null)
+      jobChunks.current.clear()
+      setModelValidation(null)
+      setValidatingModel(false)
       setDesign(null)
+      setCandidateIndex('0')
       setSimulation(null)
       setTustinResult(null)
       setPhase('idle')
@@ -346,8 +428,9 @@ export function useLaboratorio() {
     run(async () => {
       if (!checklist) throw new Error('Confirme a preparação e a supervisão da bancada.')
       if (!active.current) throw new Error('Inicie um novo experimento.')
-      if (phase !== 'idle')
-        throw new Error('Crie um novo experimento para repetir a identificação.')
+      if (phase !== 'idle' && !(phase === 'model' && model && !modelValidation))
+        throw new Error('A identificação já foi concluída nesta sessão.')
+      setValidatingModel(phase === 'model')
       if (!Number.isInteger(Number(ppr)) || Number(ppr) < 1)
         throw new Error('Informe o PPR medido do sensor.')
       if (!(Number(u0) >= 0 && Number(u1) > Number(u0) && Number(u1) <= (status?.max_duty ?? 0.85)))
@@ -356,6 +439,7 @@ export function useLaboratorio() {
         await send('SET_PPR', { ppr: Number(ppr) })
         await send('MODE', { mode: 'IDENTIFICATION' })
         await send('SET_DUTY', { duty: Number(u0) })
+        await send('HEARTBEAT')
         await send('ARM', { checklist_ok: true })
         await send('START')
         await send('IDENTIFY_START', { u0: Number(u0), u1: Number(u1) })
@@ -375,33 +459,59 @@ export function useLaboratorio() {
       await send('IDENTIFY_STOP')
       await send('STOP')
       setPhase('fitting')
-      await send('FIT_MODEL')
+      if (validatingModel) {
+        try {
+          await send('VALIDATE_MODEL', { model_id: String(model?.data.model_id) })
+        } catch (cause) {
+          setPhase('model')
+          throw cause
+        }
+      } else {
+        await send('FIT_MODEL')
+      }
     })
   const calculateDesign = () =>
     run(async () => {
-      if (!model) throw new Error('Aguarde o modelo identificado.')
+      if (!model || !modelValidation) throw new Error('Identifique e valide o modelo primeiro.')
       invalidateDesign()
       await send('MODE', { mode: 'DESIGN' })
       setPhase('designing')
-      await send('DESIGN_LR', { overshoot_pct: Number(overshoot), settling_s: Number(settling) })
+      await send('DESIGN_LR', {
+        model_id: String(model.data.model_id),
+        overshoot_pct: Number(overshoot),
+        settling_s: Number(settling),
+      })
     })
   const discretize = () =>
     run(async () => {
       if (!design) throw new Error('Calcule primeiro o controlador contínuo.')
       if (!(Number(ts) > 0)) throw new Error('Informe um período de amostragem válido.')
+      if (!Number.isInteger(Number(candidateIndex)) || Number(candidateIndex) < 0)
+        throw new Error('Selecione um candidato válido.')
       setTustinResult(null)
-      await send('DISCRETIZE_TUSTIN', { ts_s: Number(ts), pi_baseline: false })
-      setPhase('discretized')
+      await send('SELECT_CANDIDATE', {
+        design_id: String(design.data.design_id),
+        candidate_index: Number(candidateIndex),
+      })
+      await send('DISCRETIZE_TUSTIN', {
+        design_id: String(design.data.design_id),
+        ts_s: Number(ts),
+        pi_baseline: false,
+      })
     })
   const simulate = () =>
     run(async () => {
       setPhase('simulating')
-      await send('SIMULATE', { rpm: Number(rpm), duration_s: 3 })
+      await send('SIMULATE', {
+        design_id: String(design?.data.design_id),
+        rpm: Number(rpm),
+        duration_s: 3,
+      })
     })
   const apply = () =>
     run(async () => {
       await send('MODE', { mode: 'IDLE' })
-      await send('APPLY_DESIGN')
+      await send('APPLY_DESIGN', { design_id: String(design?.data.design_id) })
       setPhase('applied')
     })
   const startValidation = () =>
@@ -412,6 +522,7 @@ export function useLaboratorio() {
         throw new Error('Referência fora do limite informado pela placa.')
       try {
         await send('MODE', { mode: 'PID' })
+        await send('HEARTBEAT')
         await send('ARM', { checklist_ok: true })
         await send('SET_RPM', { rpm: Number(rpm) })
         await send('START')
@@ -427,7 +538,12 @@ export function useLaboratorio() {
       if (file.size > 20_000_000) throw new Error('Arquivo maior que 20 MB.')
       const item: unknown = JSON.parse(await file.text())
       if (!ehExperimento(item)) throw new Error('Arquivo de experimento inválido.')
-      const imported = { ...item, id: crypto.randomUUID(), state: 'concluída' as const }
+      const imported = {
+        ...item,
+        id: crypto.randomUUID(),
+        studyId: CURRENT_STUDY_ID,
+        state: 'concluída' as const,
+      }
       await salvarExperimento(imported)
       await refreshHistory()
       navegar(urlDetalheExperimento('local', imported.id))
@@ -452,6 +568,7 @@ export function useLaboratorio() {
     status,
     telemetry,
     model,
+    modelValidation,
     design,
     simulation,
     tustinResult,
@@ -461,6 +578,7 @@ export function useLaboratorio() {
     u1,
     overshoot,
     settling,
+    candidateIndex,
     ts,
     rpm,
     setChecklist,
@@ -469,6 +587,8 @@ export function useLaboratorio() {
     setU1,
     setOvershoot,
     setSettling,
+    setCandidateIndex,
+    chooseCandidate,
     setTs,
     setRpm,
     setSimulation,

@@ -1,6 +1,9 @@
 #ifndef FIRMWARE_MATH_ROOT_LOCUS_H
 #define FIRMWARE_MATH_ROOT_LOCUS_H
 
+/* Projeto por lugar das raízes. Polinômios usam potências crescentes;
+ * candidatos rejeitados preservam o motivo para diagnóstico. */
+
 #include "identification.h"
 
 #include <stdbool.h>
@@ -16,7 +19,7 @@ typedef struct {
     double im;
 } RlComplex;
 
-/* coeffs[0] + coeffs[1]*s + ... + coeffs[degree]*s^degree */
+/* Polinômio em potências crescentes: coeffs[0] + coeffs[1]*s + ... */
 typedef struct {
     double coeffs[RL_MAX_DEGREE + 1U];
     uint8_t degree;

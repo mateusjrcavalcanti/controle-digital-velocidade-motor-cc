@@ -1,3 +1,7 @@
+/*
+ * Implementação USB CDC ACM com buffers estáticos.
+ * A escrita devolve falha quando não há espaço, para que telemetria e resultados não bloqueiem a malha.
+ */
 #include "usb_cdc.h"
 
 #ifdef TARGET_STM32H723

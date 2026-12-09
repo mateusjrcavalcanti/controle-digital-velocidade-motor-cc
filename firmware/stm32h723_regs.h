@@ -109,21 +109,6 @@ typedef struct {
 } TIM_TypeDef;
 
 typedef struct {
-    __IO uint32_t CR1;
-    __IO uint32_t CR2;
-    __IO uint32_t CR3;
-    __IO uint32_t BRR;
-    __IO uint32_t GTPR;
-    __IO uint32_t RTOR;
-    __IO uint32_t RQR;
-    __IO uint32_t ISR;
-    __IO uint32_t ICR;
-    __IO uint32_t RDR;
-    __IO uint32_t TDR;
-    __IO uint32_t PRESC;
-} USART_TypeDef;
-
-typedef struct {
     __IO uint32_t CTRL;
     __IO uint32_t LOAD;
     __IO uint32_t VAL;
@@ -137,7 +122,6 @@ typedef struct {
 #define TIM2_BASE    0x40000000UL
 #define TIM6_BASE    0x40001000UL
 #define TIM15_BASE   0x40014000UL
-#define USART1_BASE  0x40011000UL
 #define SYSTICK_BASE 0xE000E010UL
 #define NVIC_ISER_BASE 0xE000E100UL
 #define NVIC_ICER_BASE 0xE000E180UL
@@ -152,14 +136,12 @@ typedef struct {
 #define TIM2    ((TIM_TypeDef *)TIM2_BASE)
 #define TIM6    ((TIM_TypeDef *)TIM6_BASE)
 #define TIM15   ((TIM_TypeDef *)TIM15_BASE)
-#define USART1  ((USART_TypeDef *)USART1_BASE)
 #define SysTick ((SysTick_TypeDef *)SYSTICK_BASE)
 #define NVIC_ISER ((__IO uint32_t *)NVIC_ISER_BASE)
 #define NVIC_ICER ((__IO uint32_t *)NVIC_ICER_BASE)
 #define NVIC_ICPR ((__IO uint32_t *)NVIC_ICPR_BASE)
 
 #define TIM2_IRQn     28U
-#define USART1_IRQn   37U
 #define TIM6_DAC_IRQn 54U
 #define OTG_HS_IRQn   77U
 

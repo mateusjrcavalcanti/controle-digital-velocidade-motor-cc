@@ -19,6 +19,7 @@ __pycache__/
 
 # Local experiment data and secrets
 experimentos-locais/
+tools/
 .env
 .env.*
 !.env.example

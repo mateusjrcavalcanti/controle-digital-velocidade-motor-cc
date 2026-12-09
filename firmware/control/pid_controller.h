@@ -1,6 +1,9 @@
 #ifndef FIRMWARE_MATH_PID_CONTROLLER_H
 #define FIRMWARE_MATH_PID_CONTROLLER_H
 
+/* PID discreto: entrada em RPM, saída e limites em duty;
+ * tempos em segundos e ganhos nas unidades correspondentes. O estado deve ser inicializado antes de pid_step. */
+
 #include <stdbool.h>
 
 typedef struct {

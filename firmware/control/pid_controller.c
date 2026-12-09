@@ -1,3 +1,6 @@
+/*
+ * PID posicional com derivada na medição, transferência suave para malha fechada, saturação e anti-windup por realimentação do erro de atuação.
+ */
 #include "pid_controller.h"
 
 #include <math.h>

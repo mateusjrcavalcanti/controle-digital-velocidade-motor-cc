@@ -5,6 +5,8 @@ export interface EntradaPublicada {
   title: string
   startedAt: string
   origin: 'MEDIDO' | 'SIMULADO'
+  decision?: 'test_again' | 'accept' | 'stop'
+  summary?: string
 }
 
 interface DocumentoPublicado {
@@ -39,7 +41,14 @@ export async function carregarIndicePublicado(): Promise<EntradaPublicada[]> {
         typeof item.startedAt === 'string' &&
         (item.origin === 'MEDIDO' || item.origin === 'SIMULADO'),
     )
-    .map(({ id, title, startedAt, origin }) => ({ id, title, startedAt, origin }))
+    .map(({ id, title, startedAt, origin, decision, summary }) => ({
+      id,
+      title,
+      startedAt,
+      origin,
+      decision,
+      summary,
+    }))
 }
 
 export async function carregarExperimentoPublicado(entry: EntradaPublicada): Promise<Experiment> {

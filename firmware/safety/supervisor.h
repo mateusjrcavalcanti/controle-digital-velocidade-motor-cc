@@ -1,6 +1,9 @@
 #ifndef FIRMWARE_APP_CONTROLLER_APP_H
 #define FIRMWARE_APP_CONTROLLER_APP_H
 
+/* Integra hardware, segurança, controle e protocolo sem alocação dinâmica.
+ * O chamador executa os ticks no laço principal e respeita seu prazo. */
+
 #include "bsp_hal.h"
 #include "encoder.h"
 #include "identification.h"
@@ -15,7 +18,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_MAX_RESULT_CHUNKS 8U
+/* Reserva estática: 80 blocos menores que o quadro JSON Lines de 1024 bytes. */
+#define APP_MAX_RESULT_CHUNKS 80U
 #define APP_CHUNK_JSON_CAP 640U
 
 typedef enum {
@@ -26,6 +30,7 @@ typedef enum {
 } AppJobType;
 
 typedef struct {
+    /* Estado do job e posição de envio; bloco sem espaço USB é tentado novamente. */
     uint32_t job_id;
     AppJobType type;
     bool pending;
@@ -34,6 +39,7 @@ typedef struct {
     char origin[16];
     char unit[24];
     uint32_t chunk_count;
+    uint32_t next_emit_chunk;
     char chunks[APP_MAX_RESULT_CHUNKS][APP_CHUNK_JSON_CAP];
     double req_overshoot_pct;
     double req_settling_s;
@@ -42,11 +48,13 @@ typedef struct {
 } AppMathJob;
 
 typedef struct {
+    /* Periféricos, segurança e estimador de velocidade. */
     BoardHal hal;
     SafetyContext safety;
     EncoderConfig enc_cfg;
     EncoderState enc_state;
 
+    /* Projeto ativo e estados da malha fechada. */
     PidParams active_pid;
     PidState pid_state;
     TustinCoeffs active_tustin;
@@ -58,12 +66,17 @@ typedef struct {
     float disturbance_duty;
     uint64_t disturbance_end_us;
 
+    /* Diagnóstico temporal acumulado desde START. */
     uint32_t session_id;
     uint32_t seq;
     uint32_t dropped;
+    uint64_t control_last_start_us;
+    uint32_t control_max_duration_us;
+    uint32_t control_max_jitter_us;
     bool telemetry_enabled;
     SafetyState prev_control_state;
 
+    /* Uma coleta por vez; geração diferente comprova validação independente. */
     IdSample id_samples[ID_MAX_SAMPLES];
     size_t id_sample_count;
     uint64_t id_start_us;
@@ -73,9 +86,14 @@ typedef struct {
     bool id_recording;
 
     FopdtModel active_model;
+    bool model_validated;
+    uint32_t fit_sample_count;
+    uint32_t identification_generation;
+    uint32_t fit_generation;
     char active_model_id[32];
     uint32_t model_counter;
 
+    /* Resultados científicos mantidos no MCU para envio em blocos. */
     RlDesignResult active_lr;
     char active_design_id[32];
     uint32_t design_counter;
@@ -83,6 +101,7 @@ typedef struct {
     bool has_selected_candidate;
 
     SimResult last_sim;
+    SimResult last_sim_continuous;
     AppMathJob job;
     uint32_t job_counter;
 
@@ -96,6 +115,8 @@ void app_control_tick(ControllerApp *app, float dt_s);
 void app_safety_tick(ControllerApp *app);
 void app_telemetry_tick(ControllerApp *app);
 bool app_math_step(ControllerApp *app);
+void app_result_tx_tick(ControllerApp *app);
+void app_replay_result(ControllerApp *app);
 void app_process_rx_line(ControllerApp *app, const char *line, size_t len);
 
 #endif /* FIRMWARE_APP_CONTROLLER_APP_H */

@@ -1,3 +1,7 @@
+/*
+ * Simulações contínua e discreta da planta identificada.
+ * Todas as séries produzidas aqui são simuladas e nunca devem ser confundidas com medição do sensor.
+ */
 #include "simulation.h"
 
 #include <math.h>
@@ -124,7 +128,7 @@ bool sim_run_closed_loop_continuous(const FopdtModel *plant,
 
     double y = cfg->initial_ref_rpm;
     double i_state = pid->u_bias;
-    double xd_state = 0.0; /* Derivative filter state: D = (Kd/Tf)*(xd - y) */
+    double xd_state = 0.0; /* Estado do filtro derivativo: D = (Kd/Tf)*(xd - y) */
     double u_eq_init = plant->u0 + ((y - plant->y0) / plant->k_gain);
     i_state = clamp_sim(u_eq_init, pid->u_min, pid->u_max);
     if (pid->kd > 0.0 && pid->tf > 0.0) {
@@ -197,7 +201,7 @@ bool sim_run_closed_loop_discrete(const FopdtModel *plant,
         return false;
     }
 
-    /* ZOH discretization of G(s) = K / (tau*s + 1) */
+    /* Discretização da planta por retenção de ordem zero */
     double a_p = exp(-ts / plant->tau_s);
     double b_p = plant->k_gain * (1.0 - a_p);
     size_t delay_steps = (size_t)llround(plant->theta_s / ts);

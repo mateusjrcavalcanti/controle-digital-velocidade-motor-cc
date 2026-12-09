@@ -1,3 +1,7 @@
+/*
+ * Leitura e formatação de quadros JSON Lines do protocolo v1.
+ * O parser limita tamanho, profundidade e valores numéricos antes de entregar comandos ao supervisor.
+ */
 #include "protocol.h"
 
 #include <ctype.h>
@@ -312,18 +316,6 @@ static bool parse_args_object(JsonCursor *c, ProtocolArgs *args) {
                 } else if (strcmp(key, "ts_s") == 0) {
                     args->ts_s = num;
                     args->has_ts_s = true;
-                } else if (strcmp(key, "kp") == 0) {
-                    args->kp = num;
-                    args->has_kp = true;
-                } else if (strcmp(key, "ki") == 0) {
-                    args->ki = num;
-                    args->has_ki = true;
-                } else if (strcmp(key, "kd") == 0) {
-                    args->kd = num;
-                    args->has_kd = true;
-                } else if (strcmp(key, "tf") == 0) {
-                    args->tf = num;
-                    args->has_tf = true;
                 } else if (strcmp(key, "kaw") == 0) {
                     args->kaw = num;
                     args->has_kaw = true;
@@ -388,16 +380,15 @@ static ProtocolCmdType map_cmd_name(const char *name) {
     if (strcmp(name, "SET_RPM") == 0) return CMD_SET_RPM;
     if (strcmp(name, "SET_PPR") == 0) return CMD_SET_PPR;
     if (strcmp(name, "SET_LIMITS") == 0) return CMD_SET_LIMITS;
-    if (strcmp(name, "SET_PID") == 0) return CMD_SET_PID;
     if (strcmp(name, "IDENTIFY_START") == 0) return CMD_IDENTIFY_START;
     if (strcmp(name, "IDENTIFY_STOP") == 0) return CMD_IDENTIFY_STOP;
     if (strcmp(name, "FIT_MODEL") == 0) return CMD_FIT_MODEL;
+    if (strcmp(name, "VALIDATE_MODEL") == 0) return CMD_VALIDATE_MODEL;
     if (strcmp(name, "DESIGN_LR") == 0) return CMD_DESIGN_LR;
     if (strcmp(name, "SELECT_CANDIDATE") == 0) return CMD_SELECT_CANDIDATE;
     if (strcmp(name, "DISCRETIZE_TUSTIN") == 0) return CMD_DISCRETIZE_TUSTIN;
     if (strcmp(name, "SIMULATE") == 0) return CMD_SIMULATE;
     if (strcmp(name, "APPLY_DESIGN") == 0) return CMD_APPLY_DESIGN;
-    if (strcmp(name, "CANCEL_JOB") == 0) return CMD_CANCEL_JOB;
     if (strcmp(name, "GET_RESULT") == 0) return CMD_GET_RESULT;
     if (strcmp(name, "DISTURBANCE") == 0) return CMD_DISTURBANCE;
     if (strcmp(name, "HEARTBEAT") == 0) return CMD_HEARTBEAT;
@@ -418,16 +409,15 @@ const char *protocol_cmd_name(ProtocolCmdType cmd) {
         case CMD_SET_RPM: return "SET_RPM";
         case CMD_SET_PPR: return "SET_PPR";
         case CMD_SET_LIMITS: return "SET_LIMITS";
-        case CMD_SET_PID: return "SET_PID";
         case CMD_IDENTIFY_START: return "IDENTIFY_START";
         case CMD_IDENTIFY_STOP: return "IDENTIFY_STOP";
         case CMD_FIT_MODEL: return "FIT_MODEL";
+        case CMD_VALIDATE_MODEL: return "VALIDATE_MODEL";
         case CMD_DESIGN_LR: return "DESIGN_LR";
         case CMD_SELECT_CANDIDATE: return "SELECT_CANDIDATE";
         case CMD_DISCRETIZE_TUSTIN: return "DISCRETIZE_TUSTIN";
         case CMD_SIMULATE: return "SIMULATE";
         case CMD_APPLY_DESIGN: return "APPLY_DESIGN";
-        case CMD_CANCEL_JOB: return "CANCEL_JOB";
         case CMD_GET_RESULT: return "GET_RESULT";
         case CMD_DISTURBANCE: return "DISTURBANCE";
         case CMD_HEARTBEAT: return "HEARTBEAT";
@@ -687,7 +677,8 @@ int protocol_format_telemetry(char *buf, size_t cap, const TelemetrySample *s) {
         "\"rpm_filtered\":%.2f,\"rpm_valid\":%s,\"pulse_age_us\":%lu,\"pulse_count\":%lu,"
         "\"duty_command\":%.4f,\"duty_applied\":%.4f,\"disturbance\":%.4f,"
         "\"error\":%.2f,\"p\":%.4f,\"i\":%.4f,\"d\":%.4f,\"saturation\":%s,"
-        "\"config_id\":\"%s\",\"fault\":%lu,\"dropped\":%lu}\n",
+        "\"config_id\":\"%s\",\"fault\":%lu,\"dropped\":%lu,"
+        "\"control_duration_us\":%lu,\"control_jitter_us\":%lu}\n",
         (unsigned long)s->session_id,
         (unsigned long)s->seq,
         u64_to_str(s->t_us, t_us_buf),
@@ -709,6 +700,8 @@ int protocol_format_telemetry(char *buf, size_t cap, const TelemetrySample *s) {
         s->saturation ? "true" : "false",
         s->config_id != NULL ? s->config_id : "",
         (unsigned long)s->fault,
-        (unsigned long)s->dropped);
+        (unsigned long)s->dropped,
+        (unsigned long)s->control_duration_us,
+        (unsigned long)s->control_jitter_us);
     return finalize_frame(n, cap);
 }

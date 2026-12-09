@@ -1,6 +1,9 @@
 #ifndef FIRMWARE_APP_SAFETY_H
 #define FIRMWARE_APP_SAFETY_H
 
+/* Máquina de estados e limites de atuação. FAULT é travado até reset
+ * explícito; os tempos recebidos nesta API são monotônicos em microssegundos. */
+
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -30,7 +33,8 @@ enum {
     FAULT_SENSOR_MISSING = 1U << 3,
     FAULT_MATH_NAN = 1U << 4,
     FAULT_DURATION_LIMIT = 1U << 5,
-    FAULT_OVER_DUTY = 1U << 6
+    FAULT_OVER_DUTY = 1U << 6,
+    FAULT_CONTROL_OVERRUN = 1U << 7
 };
 
 typedef struct {

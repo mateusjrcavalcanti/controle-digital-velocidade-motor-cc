@@ -1,6 +1,9 @@
 #ifndef FIRMWARE_MATH_IDENTIFICATION_H
 #define FIRMWARE_MATH_IDENTIFICATION_H
 
+/* Identificação de planta de primeira ordem com atraso (FOPDT).
+ * Amostras usam segundos, duty aplicado e velocidade em RPM. */
+
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -8,15 +11,15 @@
 #define ID_MAX_SAMPLES 2048U
 
 typedef struct {
-    double t_s;
-    double u;
-    double y;
+    double t_s; /* Tempo monotônico relativo ao início da coleta, em segundos. */
+    double u;   /* Duty realmente aplicado, de 0 a 1. */
+    double y;   /* Velocidade medida, em RPM. */
 } IdSample;
 
 typedef struct {
-    double k_gain;
-    double tau_s;
-    double theta_s;
+    double k_gain;  /* Ganho estático em RPM por unidade de duty. */
+    double tau_s;   /* Constante de tempo, em segundos. */
+    double theta_s; /* Atraso, em segundos. */
     double u0;
     double u1;
     double y0;
@@ -56,6 +59,12 @@ bool id_compute_prediction_metrics(const IdSample *samples,
                                    const FopdtModel *model,
                                    double step_time_s,
                                    IdMetrics *out);
+
+bool id_compute_input_prediction_metrics(const IdSample *samples,
+                                         size_t count,
+                                         const FopdtModel *model,
+                                         double step_time_s,
+                                         IdMetrics *out);
 
 bool id_compute_step_metrics(const double *t_s,
                              const double *y,

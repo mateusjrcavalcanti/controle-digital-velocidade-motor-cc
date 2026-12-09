@@ -4,6 +4,7 @@ const DATABASE = 'controle-motor-experimentos'
 const SESSIONS = 'sessions'
 const EVENTS = 'events'
 const VERSION = 2
+export const CURRENT_STUDY_ID = 'controle-velocidade-serie-2026-12-08'
 
 export interface ExperimentEvent {
   at: string
@@ -13,17 +14,43 @@ export interface ExperimentEvent {
   frame?: DeviceFrame
 }
 
+// A análise documenta a decisão de projeto; os eventos preservam a medição original.
+export interface ExperimentAnalysis {
+  studyId: string
+  attempt: number
+  previousExperimentId?: string
+  objective: string
+  hypothesis: string
+  choices: Array<{ parameter: string; value: number | string; unit?: string; reason: string }>
+  targets: { referenceRpm: number; maxOvershootPct: number; settlingS: number }
+  results: {
+    simulatedOvershootPct?: number
+    measuredOvershootPct?: number
+    finalRpm?: number
+    validationRmse?: number
+    settling5PctS?: number
+  }
+  assessment: {
+    conclusion: string
+    decision: 'test_again' | 'accept' | 'stop'
+    nextChange?: string
+  }
+}
+
 export interface Experiment {
   id: string
+  studyId?: string
   startedAt: string
   endedAt?: string
   state: 'em andamento' | 'concluída' | 'interrompida'
   origin: 'MEDIDO' | 'SIMULADO'
   board: string
   model?: Record<string, unknown>
+  modelValidation?: Record<string, unknown>
   design?: Record<string, unknown>
   simulation?: Record<string, unknown>
   tustin?: Record<string, unknown>
+  analysis?: ExperimentAnalysis
   events: ExperimentEvent[]
 }
 
@@ -111,7 +138,11 @@ export async function listarExperimentos(): Promise<Experiment[]> {
                 .map((row) => row.event)
             : (session.events ?? []),
         }))
-        resolve(sessions.sort((a, b) => b.startedAt.localeCompare(a.startedAt)))
+        resolve(
+          sessions
+            .filter((item) => item.studyId === CURRENT_STUDY_ID)
+            .sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
+        )
       }
       tx.onerror = () => reject(tx.error)
       tx.onabort = () => reject(tx.error)
@@ -124,6 +155,7 @@ export async function listarExperimentos(): Promise<Experiment[]> {
 export function criarExperimento(): Experiment {
   return {
     id: crypto.randomUUID(),
+    studyId: CURRENT_STUDY_ID,
     startedAt: new Date().toISOString(),
     state: 'em andamento',
     origin: 'MEDIDO',

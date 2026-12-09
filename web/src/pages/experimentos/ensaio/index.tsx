@@ -13,13 +13,13 @@ import { Tustin } from './tustin'
 import { Validacao } from './validacao'
 
 export function PaginaEnsaio({ lab }: { lab: Laboratorio }) {
-  const { route, experiment, phase, model, design, status, telemetry } = lab
+  const { route, experiment, phase, model, modelValidation, design, status, telemetry } = lab
   if (!experiment || route.kind !== 'detail') return null
   const etapa: StageId = route.stage
   const indice = ETAPAS_LABORATORIO.findIndex((item) => item.id === etapa)
   const podeAvancar =
     etapa === '01'
-      ? !!model
+      ? !!model && !!modelValidation
       : etapa === '02'
         ? !!design
         : etapa === '03'
@@ -92,6 +92,10 @@ export function PaginaEnsaio({ lab }: { lab: Laboratorio }) {
             Estado da placa: {status?.state ?? 'desconhecido'} · RPM atual:{' '}
             {formatarNumero(telemetry?.rpm_filtered, 1)} · Eventos salvos:{' '}
             {experiment.events.length}
+          </p>
+          <p>
+            Maior duração da malha: {formatarNumero(telemetry?.control_duration_us, 0)} µs · maior
+            variação do período: {formatarNumero(telemetry?.control_jitter_us, 0)} µs.
           </p>
           <p>O comando STOP pela USB não substitui o corte físico da alimentação.</p>
           <Button

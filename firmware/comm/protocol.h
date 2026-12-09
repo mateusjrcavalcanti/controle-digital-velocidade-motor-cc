@@ -1,6 +1,9 @@
 #ifndef FIRMWARE_APP_PROTOCOL_H
 #define FIRMWARE_APP_PROTOCOL_H
 
+/* Protocolo JSON Lines versão 1. Cada quadro tem no máximo 1024 bytes;
+ * funções formatadoras retornam o tamanho escrito ou erro. */
+
 #include "safety_fsm.h"
 
 #include <stdbool.h>
@@ -23,16 +26,15 @@ typedef enum {
     CMD_SET_RPM,
     CMD_SET_PPR,
     CMD_SET_LIMITS,
-    CMD_SET_PID,
     CMD_IDENTIFY_START,
     CMD_IDENTIFY_STOP,
     CMD_FIT_MODEL,
+    CMD_VALIDATE_MODEL,
     CMD_DESIGN_LR,
     CMD_SELECT_CANDIDATE,
     CMD_DISCRETIZE_TUSTIN,
     CMD_SIMULATE,
     CMD_APPLY_DESIGN,
-    CMD_CANCEL_JOB,
     CMD_GET_RESULT,
     CMD_DISTURBANCE,
     CMD_HEARTBEAT,
@@ -40,6 +42,7 @@ typedef enum {
 } ProtocolCmdType;
 
 typedef struct {
+    /* has_* diferencia argumento ausente de zero informado pelo navegador. */
     bool has_duty;
     double duty;
     bool has_rpm;
@@ -52,14 +55,6 @@ typedef struct {
     double settling_s;
     bool has_ts_s;
     double ts_s;
-    bool has_kp;
-    double kp;
-    bool has_ki;
-    double ki;
-    bool has_kd;
-    double kd;
-    bool has_tf;
-    double tf;
     bool has_kaw;
     double kaw;
     bool has_duration_s;
@@ -91,6 +86,7 @@ typedef struct {
 } ProtocolArgs;
 
 typedef struct {
+    /* Comando validado sintaticamente e correlacionado por id. */
     uint32_t version;
     uint32_t id;
     ProtocolCmdType cmd;
@@ -100,6 +96,7 @@ typedef struct {
 } ProtocolCommand;
 
 typedef struct {
+    /* Instantâneo enviado ao site a 20 Hz; valores em RPM, duty e microssegundos. */
     uint32_t session_id;
     uint32_t seq;
     uint64_t t_us;
@@ -122,6 +119,8 @@ typedef struct {
     const char *config_id;
     uint32_t fault;
     uint32_t dropped;
+    uint32_t control_duration_us;
+    uint32_t control_jitter_us;
 } TelemetrySample;
 
 bool protocol_parse_command_line(const char *line, size_t len, ProtocolCommand *out);

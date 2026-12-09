@@ -1,6 +1,6 @@
 # Ligações entre STM32 e PICDEM
 
-Esta montagem usa a WeAct Studio STM32H723VGT6 para comandar o motor da PICDEM Mechatronics DM163029. Os sinais de saída da STM32 passam por dois conversores de nível lógico na protoboard; o sinal do sensor óptico passa por um divisor de tensão. A pinagem segue a configuração do [firmware](../firmware/core/inc/board_config.h).
+Esta montagem usa a WeAct Studio STM32H723VGT6 para comandar o motor da PICDEM Mechatronics DM163029. Os sinais de saída da STM32 passam por dois conversores de nível lógico na protoboard; o sinal do sensor óptico passa por um divisor de tensão. A pinagem segue a configuração do [firmware](../firmware/board_config.h).
 
 ## Mapa de conexões
 
